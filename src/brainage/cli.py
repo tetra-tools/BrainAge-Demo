@@ -7,6 +7,7 @@ import csv
 import json
 import logging
 import sys
+from fnmatch import fnmatch
 from pathlib import Path
 from typing import List, Optional, Tuple
 
@@ -16,11 +17,22 @@ from . import constants as C
 log = logging.getLogger("brainage")
 
 NIFTI_SUFFIXES = (".nii", ".nii.gz")
+DEFAULT_PATTERN = "*_T1w.nii*"   # images taken from a folder (BIDS names); --pattern changes it
 TABLE_FIELDS = ["subject_id", "input_path", "predicted_age", "chronological_age", "brain_age_gap",
                 "status", "error", "model_name", "model_version", "total_seconds"]
 
 
 # ---------------------------------------------------------------- helpers
+def _find_images(folder: Path, pattern: str) -> List[Path]:
+    """NIfTI files of a folder whose name matches ``pattern``, without its ``derivatives`` subfolders."""
+    found = sorted(q for q in folder.rglob("*")
+                   if q.name.endswith(NIFTI_SUFFIXES) and fnmatch(q.name, pattern)
+                   and "derivatives" not in q.relative_to(folder).parts[:-1])
+    if not found:
+        log.warning("No NIfTI file named like '%s' in %s (other names: --pattern '*')", pattern, folder)
+    return found
+
+
 def _collect_inputs(args) -> Tuple[List[Path], List[Optional[float]], List[Optional[str]]]:
     """Input paths, chronological ages (rounded down to whole years) and subject ids."""
     from .pipeline import floor_age
@@ -45,9 +57,7 @@ def _collect_inputs(args) -> Tuple[List[Path], List[Optional[float]], List[Optio
     for item in args.inputs:
         p = Path(item)
         if p.is_dir():
-            found = sorted(q for q in p.rglob("*") if q.name.endswith(NIFTI_SUFFIXES))
-            if not found:
-                log.warning("No NIfTI file found in %s", p)
+            found = _find_images(p, args.pattern)
             paths += found
             ages += [None] * len(found)
             ids += [None] * len(found)
@@ -90,10 +100,16 @@ def cmd_predict(args) -> int:
     paths, ages, ids = _collect_inputs(args)
     providers = ["CPUExecutionProvider"] if args.cpu else args.providers
     pipe = BrainAgePipeline(args.bundle, providers=providers, num_threads=args.threads, verify=not args.no_verify)
-    results = pipe.predict_many(
-        paths, chronological_ages=ages, subject_ids=ids, fail_fast=args.fail_fast,
-        skip_bias_correction=args.skip_bias_correction, skip_registration=args.skip_registration,
-        save_preprocessed_dir=args.save_preprocessed)
+    results = []
+    try:
+        pipe.predict_many(
+            paths, chronological_ages=ages, subject_ids=ids, fail_fast=args.fail_fast, on_result=results.append,
+            skip_bias_correction=args.skip_bias_correction, skip_registration=args.skip_registration,
+            save_preprocessed_dir=args.save_preprocessed)
+    except Exception:  # --fail-fast: keep the results obtained so far, the failed image included
+        if not results or results[-1].status == "ok":
+            raise
+        log.error("Stopped at the first error (--fail-fast): %d of %d images processed", len(results), len(paths))
 
     if args.output:
         _write_results(results, Path(args.output))
@@ -154,7 +170,10 @@ def build_parser() -> argparse.ArgumentParser:
                                "  brainage predict sub-01_T1w.nii.gz --age 63\n"
                                "  brainage predict /data/bids --output results.tsv\n"
                                "  brainage predict --list subjects.tsv --output results.csv  # columns: path[,age][,subject_id]\n")
-    pr.add_argument("inputs", nargs="*", help="NIfTI files (.nii/.nii.gz) or folders (searched recursively)")
+    pr.add_argument("inputs", nargs="*", help="NIfTI files (.nii/.nii.gz) or folders (searched recursively for --pattern, "
+                         "derivatives/ left out)")
+    pr.add_argument("--pattern", default=DEFAULT_PATTERN,
+                    help="file names taken from a folder (default: %(default)s); '*' takes every NIfTI file")
     pr.add_argument("--list", help="TSV/CSV with a 'path' column and optional 'age' (rounded down to whole "
                                    "years), 'subject_id'")
     pr.add_argument("--age", type=float,
@@ -173,7 +192,7 @@ def build_parser() -> argparse.ArgumentParser:
     pr.add_argument("--cpu", action="store_true", help="force CPUExecutionProvider")
     pr.add_argument("--providers", nargs="+", help="explicit ONNX Runtime providers")
     pr.add_argument("--no-verify", action="store_true", help="skip bundle checksum verification")
-    pr.add_argument("--fail-fast", action="store_true", help="stop at the first failing image")
+    pr.add_argument("--fail-fast", action="store_true", help="stop at the first failing image; the results so far are still written")
     pr.set_defaults(func=cmd_predict)
 
     pi = sub.add_parser("info", help="show and verify a model bundle")

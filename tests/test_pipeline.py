@@ -238,6 +238,47 @@ def test_cli_rounds_chronological_age_down(tmp_path):
         _collect_inputs(SimpleNamespace(list=str(lst), inputs=[], age=None))
 
 
+# ----------------------------------------------------------- folders, --fail-fast
+def test_folder_input_takes_t1w_only(tmp_path):
+    from brainage.cli import _collect_inputs, build_parser
+
+    for name in ("sub-01/anat/sub-01_T1w.nii.gz", "sub-02/anat/sub-02_T1w.nii", "sub-01/anat/sub-01_T2w.nii.gz",
+                 "sub-01/anat/sub-01_T1w.json", "derivatives/x/sub-01_desc-preproc_T1w.nii.gz", "other.nii.gz"):
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).touch()
+
+    def names(*argv):
+        return [p.name for p in _collect_inputs(build_parser().parse_args(["predict", *map(str, argv)]))[0]]
+
+    assert names(tmp_path) == ["sub-01_T1w.nii.gz", "sub-02_T1w.nii"]
+    assert names(tmp_path, "--pattern", "*") == ["other.nii.gz", "sub-01_T1w.nii.gz", "sub-01_T2w.nii.gz",
+                                                 "sub-02_T1w.nii"]
+    assert names(tmp_path / "derivatives") == ["sub-01_desc-preproc_T1w.nii.gz"]  # asked for explicitly
+    assert names(tmp_path / "other.nii.gz") == ["other.nii.gz"]                   # a file is always taken
+
+
+def test_fail_fast_keeps_results_and_returns_1(tmp_path, monkeypatch):
+    monkeypatch.setattr("brainage.pipeline.BrainAgePipeline", lambda *a, **k: _fake_pipeline())
+    out = tmp_path / "results.tsv"
+    images = ["a.nii.gz", "unreadable.nii.gz", "c.nii.gz"]
+    assert cli(["predict", *images, "--fail-fast", "-o", str(out)]) == 1
+    rows = [line.split("\t") for line in out.read_text().splitlines()[1:]]
+    assert [r[1] for r in rows] == images[:2] and [r[5] for r in rows] == ["ok", "error"]
+    assert cli(["predict", *images, "-o", str(out)]) == 1                         # without it, all are processed
+    assert len(out.read_text().splitlines()) == 4
+    with pytest.raises(RuntimeError, match="cannot read"):
+        _fake_pipeline().predict_many(images, fail_fast=True)                     # the Python API still raises
+
+
+def test_compiled_lightning_checkpoint(assets, tmp_path):
+    from brainage.model import load_lightning_checkpoint
+
+    ckpt = torch.load(assets["checkpoint"], weights_only=False)
+    ckpt["state_dict"] = {f"model._orig_mod.{k}": v for k, v in ckpt["state_dict"].items()}
+    torch.save(ckpt, tmp_path / "compiled.ckpt")
+    assert load_lightning_checkpoint(tmp_path / "compiled.ckpt")[1]["channel_number"] == 8
+
+
 def test_registration_command_matches_conversion_script():
     """Flags of `antsRegistrationSyNQuick.sh -d 3 -t a`, as used to build the training derivatives."""
     from brainage.preprocessing import syn_quick_affine_args

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "brainage"
-version = "0.1.0"
+version = "0.2.0"
 description = "Production brain-age inference from raw T1w MRI (N4 + rigid/affine MNI registration + SFCN, ONNX runtime)"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -14,7 +14,7 @@ dependencies = [
     "numpy>=1.26",
     "nibabel>=5.2",
     "torch>=2.2",            # required by torchio (CPU wheel is enough)
-    "torchio==0.20.18",      # pinned: same version as training (RS-JYC-HK-T1wMNIBrainAgeRegression)
+    "torchio==0.20.18",      # pinned: same version as training
     "antspyx>=0.5.3",
     # ONNX Runtime is selected with an extra: `brainage[cpu]` OR `brainage[gpu]`, never both
     # (onnxruntime and onnxruntime-gpu ship the same `onnxruntime` package and overwrite each other).

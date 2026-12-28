@@ -1,10 +1,10 @@
 # Brain age inference image (CPU).
 #
-#   docker build -t brainage:0.1.0 .                                  # model mounted at runtime
-#   docker build -t brainage:0.1.0-sfcn1.0.0 --target bundled \
-#       --build-arg BUNDLE_DIR=dist/brainage-sfcn-1.0.0 .             # model baked into the image
+#   docker build -t brainage:0.2.0 .                                  # model mounted at runtime
+#   docker build -t brainage:0.2.0-sfcn1.0.0 --target bundled \
+#       --build-arg BUNDLE_DIR=models/brainage-sfcn-1.0.0 .             # model baked into the image
 #
-# See README.md for usage.
+# See docs/USAGE.md for usage.
 
 ARG PYTHON_VERSION=3.11
 ARG BASE_IMAGE=python:${PYTHON_VERSION}-slim-bookworm

@@ -71,10 +71,10 @@ def load_lightning_checkpoint(path: str | Path) -> Tuple[SFCN, Dict[str, Any]]:
     state_dict = ckpt.get("state_dict", ckpt)
     hparams = dict(ckpt.get("hyper_parameters", {}))
 
-    # Strip a potential "model." / torch.compile "_orig_mod." prefix
+    # Strip a potential "model." prefix, then the "_orig_mod." of torch.compile, in that order
     cleaned = {}
     for k, v in state_dict.items():
-        for prefix in ("_orig_mod.", "model."):
+        for prefix in ("model.", "_orig_mod."):
             if k.startswith(prefix):
                 k = k[len(prefix):]
         cleaned[k] = v
