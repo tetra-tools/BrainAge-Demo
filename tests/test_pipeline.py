@@ -238,6 +238,44 @@ def test_cli_rounds_chronological_age_down(tmp_path):
         _collect_inputs(SimpleNamespace(list=str(lst), inputs=[], age=None))
 
 
+@pytest.mark.parametrize("text", ["\ufeffpath,age,subject_id\r\na.nii.gz,63.9,Zoé\r\n", "\ufeffpath;age;subject_id\r\na.nii.gz;63,9;Zoé\r\n"])
+def test_list_saved_by_excel(tmp_path, text):
+    from brainage.cli import _collect_inputs
+
+    lst = tmp_path / "subjects.csv"
+    lst.write_bytes(text.encode("utf-8"))
+    paths, ages, ids = _collect_inputs(SimpleNamespace(list=str(lst), inputs=[], age=None))
+    assert paths == [tmp_path / "a.nii.gz"] and ages == [63.0] and ids == ["Zoé"]
+
+
+# ----------------------------------------------------------- output file
+@pytest.mark.parametrize("suffix", [".tsv", ".json"])
+def test_interrupted_batch_keeps_its_results(tmp_path, monkeypatch, suffix):
+    """Killed or stopped with Ctrl-C at the third image: the first two are in the file."""
+    pipeline, out = _fake_pipeline(), tmp_path / "new" / f"results{suffix}"
+    predict = pipeline.predict
+
+    def stopped_at_c(path, **kwargs):
+        if str(path) == "c.nii.gz":
+            raise KeyboardInterrupt
+        return predict(path, **kwargs)
+
+    monkeypatch.setattr(pipeline, "predict", stopped_at_c)
+    monkeypatch.setattr("brainage.pipeline.BrainAgePipeline", lambda *a, **k: pipeline)
+    with pytest.raises(KeyboardInterrupt):
+        cli(["predict", "a.nii.gz", "b.nii.gz", "c.nii.gz", "-o", str(out)])
+    assert "b.nii.gz" in out.read_text() and "c.nii.gz" not in out.read_text()
+    assert len(json.loads(out.read_text()) if suffix == ".json" else out.read_text().splitlines()[1:]) == 2
+
+
+def test_unwritable_output_stops_before_the_first_image(tmp_path, monkeypatch):
+    pipeline, calls = _fake_pipeline(), []
+    monkeypatch.setattr(pipeline, "predict", lambda *a, **k: calls.append(a))
+    monkeypatch.setattr("brainage.pipeline.BrainAgePipeline", lambda *a, **k: pipeline)
+    (tmp_path / "taken.tsv").mkdir()                                              # a folder has this name
+    assert cli(["predict", "a.nii.gz", "-o", str(tmp_path / "taken.tsv")]) == 2 and calls == []
+
+
 # ----------------------------------------------------------- folders, --fail-fast
 def test_folder_input_takes_t1w_only(tmp_path):
     from brainage.cli import _collect_inputs, build_parser

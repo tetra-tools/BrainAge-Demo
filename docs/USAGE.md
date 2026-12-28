@@ -26,7 +26,7 @@ brainage archive BUNDLE_DIR [-o FILE]
 |---|---|
 | `INPUTS` | NIfTI files and/or folders. A folder is searched with its subfolders, except `derivatives/` |
 | `--pattern` | File names taken from a folder. Default `*_T1w.nii*` (BIDS names); `'*'` takes every NIfTI file. Files given by name are always taken |
-| `--list` | Table with a `path` column and optional `age` and `subject_id`. Tabs in `.tsv` and `.txt`, commas in `.csv`. Relative paths start from the folder of the table |
+| `--list` | Table with a `path` column and optional `age` and `subject_id`. Tabs in `.tsv` and `.txt`, commas or semicolons in `.csv` (as saved by Excel). Relative paths start from the folder of the table |
 | `--age` | Chronological age, for a single image |
 | `--bundle` | Model folder. Default: `$BRAINAGE_BUNDLE`, then `/opt/brainage/model` |
 
@@ -45,7 +45,7 @@ and names the line.
 
 | Option | Meaning |
 |---|---|
-| `-o`, `--output` | `.tsv` or `.csv` (one row per image) or `.json` (also the time of each step and the files saved) |
+| `-o`, `--output` | `.tsv` or `.csv` (one row per image) or `.json` (also the time of each step and the files saved). Written after each image: an interrupted batch keeps its results |
 | `--json` | Prints the full results on the screen |
 | `--save-preprocessed DIR` | Two images per scan to check: `<name>_space-template_desc-biascorr_T1w.nii.gz` (after registration) and `<name>_desc-modelinput_T1w.nii.gz` (what the network receives). `<name>` is the `subject_id`, else the file name; scans with the same name get their folder in front |
 
@@ -63,21 +63,21 @@ and names the line.
 ## Docker, Singularity and Apptainer
 
 ```bash
-docker build -t brainage:0.2.0 .
+docker build -t brainage:0.2.1 .
 
 # model mounted at run time: inputs in /data, results in /out
 docker run --rm \
   -v "$PWD/models/brainage-sfcn-1.0.0:/opt/brainage/model:ro" \
   -v /path/to/scans:/data:ro -v "$PWD/results:/out" \
-  brainage:0.2.0 predict /data --threads 8 -o /out/brain_age.tsv
+  brainage:0.2.1 predict /data --threads 8 -o /out/brain_age.tsv
 
 # or model inside the image
-docker build -t brainage:0.2.0-sfcn1.0.0 --target bundled --build-arg BUNDLE_DIR=models/brainage-sfcn-1.0.0 .
-docker run --rm -v /path/to/scans:/data:ro brainage:0.2.0-sfcn1.0.0 predict /data/sub-01_T1w.nii.gz
+docker build -t brainage:0.2.1-sfcn1.0.0 --target bundled --build-arg BUNDLE_DIR=models/brainage-sfcn-1.0.0 .
+docker run --rm -v /path/to/scans:/data:ro brainage:0.2.1-sfcn1.0.0 predict /data/sub-01_T1w.nii.gz
 ```
 
 * The container runs as user 1000. If `/out` is not writable, add `-u $(id -u):$(id -g)`.
-* On a cluster: `apptainer build brainage.sif docker-daemon://brainage:0.2.0`, then
+* On a cluster: `apptainer build brainage.sif docker-daemon://brainage:0.2.1`, then
   `apptainer run -B models/brainage-sfcn-1.0.0:/opt/brainage/model brainage.sif predict ...`.
 * Behind a proxy without access to `download.pytorch.org`: `--build-arg TORCH_INDEX_URL=https://pypi.org/simple`
   (larger download, same behaviour).
@@ -164,7 +164,7 @@ registration is about 2.5 times slower); with more threads the registered image 
 | `No NIfTI file named like '*_T1w.nii*'` | Your files have other names: `--pattern '*t1*.nii.gz'`, for example |
 | `expected a 3D T1w volume` | The file has several volumes (functional or diffusion series), or is not a T1w |
 | `image grid ... does not match the template/mask grid` | The image is not on the template grid: remove `--skip-registration` |
-| `--list file must have a 'path' column` | Check the header, and the separator: tabs in `.tsv`, commas in `.csv` |
+| `--list file must have a 'path' column` | Check the header, and the separator: tabs in `.tsv`, commas or semicolons in `.csv` |
 | `--age can only be used with a single input` | Put the ages in a `--list` table |
 | Surprising age, no error | Run again with `--save-preprocessed qc/` and compare the registered image with `template.nii` of the model folder |
 

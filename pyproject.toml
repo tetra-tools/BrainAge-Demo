@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "brainage"
-version = "0.2.0"
+version = "0.2.1"
 description = "Production brain-age inference from raw T1w MRI (N4 + rigid/affine MNI registration + SFCN, ONNX runtime)"
 readme = "README.md"
 requires-python = ">=3.10"

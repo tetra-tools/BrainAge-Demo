@@ -8,7 +8,7 @@ Quick start::
     print(result.predicted_age, result.brain_age_gap)
 """
 
-__version__ = "0.2.0"
+__version__ = "0.2.1"
 
 __all__ = ["BrainAgePipeline", "PredictionResult", "ModelBundle", "Preprocessor", "__version__"]
 

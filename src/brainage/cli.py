@@ -40,17 +40,23 @@ def _collect_inputs(args) -> Tuple[List[Path], List[Optional[float]], List[Optio
     paths, ages, ids = [], [], []
     if args.list:
         delimiter = "," if str(args.list).lower().endswith(".csv") else "\t"
-        with open(args.list, newline="") as f:
+        with open(args.list, newline="", encoding="utf-8-sig") as f:   # Excel starts its CSV files with a mark
+            if delimiter == "," and ";" in f.readline():               # and uses 63,9 and semicolons in many languages
+                delimiter = ";"
+            f.seek(0)
             reader = csv.DictReader(f, delimiter=delimiter)
             if "path" not in (reader.fieldnames or []):
                 raise ValueError(f"--list file must have a 'path' column (found {reader.fieldnames}); "
-                                 "use tabs in .tsv/.txt files and commas in .csv files")
+                                 "use tabs in .tsv/.txt files and commas or semicolons in .csv files")
             base = Path(args.list).parent
             for row in reader:
                 p = Path(row["path"])
                 paths.append(p if p.is_absolute() else base / p)
                 try:
-                    ages.append(floor_age(row.get("age")))  # rounded down, as the training targets
+                    age = row.get("age")
+                    if delimiter == ";" and age:
+                        age = age.replace(",", ".")
+                    ages.append(floor_age(age))  # rounded down, as the training targets
                 except ValueError as e:
                     raise ValueError(f"{args.list}, line {reader.line_num}: {e}") from None
                 ids.append((row.get("subject_id") or "").strip() or None)
@@ -81,12 +87,11 @@ def _row(r) -> dict:
 
 
 def _write_results(results, output: Path) -> None:
-    output.parent.mkdir(parents=True, exist_ok=True)
     if output.suffix == ".json":
-        output.write_text(json.dumps([r.to_dict() for r in results], indent=2) + "\n")
+        output.write_text(json.dumps([r.to_dict() for r in results], indent=2) + "\n", encoding="utf-8")
         return
     delim = "," if output.suffix == ".csv" else "\t"
-    with open(output, "w", newline="") as f:
+    with open(output, "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=TABLE_FIELDS, delimiter=delim)
         w.writeheader()
         for r in results:
@@ -101,9 +106,19 @@ def cmd_predict(args) -> int:
     providers = ["CPUExecutionProvider"] if args.cpu else args.providers
     pipe = BrainAgePipeline(args.bundle, providers=providers, num_threads=args.threads, verify=not args.no_verify)
     results = []
+    output = Path(args.output) if args.output else None
+    if output:   # fail now, not after hours of computation
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.open("a").close()
+
+    def keep(result):
+        results.append(result)
+        if output:   # written after each image: an interrupted batch keeps what is done
+            _write_results(results, output)
+
     try:
         pipe.predict_many(
-            paths, chronological_ages=ages, subject_ids=ids, fail_fast=args.fail_fast, on_result=results.append,
+            paths, chronological_ages=ages, subject_ids=ids, fail_fast=args.fail_fast, on_result=keep,
             skip_bias_correction=args.skip_bias_correction, skip_registration=args.skip_registration,
             save_preprocessed_dir=args.save_preprocessed)
     except Exception:  # --fail-fast: keep the results obtained so far, the failed image included
@@ -111,9 +126,8 @@ def cmd_predict(args) -> int:
             raise
         log.error("Stopped at the first error (--fail-fast): %d of %d images processed", len(results), len(paths))
 
-    if args.output:
-        _write_results(results, Path(args.output))
-        log.info("Results written to %s", args.output)
+    if output:
+        log.info("Results written to %s", output)
     if args.json:
         print(json.dumps([r.to_dict() for r in results], indent=2))
     else:
