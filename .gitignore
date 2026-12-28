@@ -15,5 +15,6 @@ model/
 *.nii
 *.nii.gz
 results/
-# participant-level prediction tables used by analysis/ are never committed
+# downloaded model bundles and participant data are never committed
+models/
 data/

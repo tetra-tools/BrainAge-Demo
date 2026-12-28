@@ -1,10 +1,8 @@
 """Convert a trained Lightning checkpoint into a production model bundle.
 
     brainage export \
-        --checkpoint checkpoints/sfcn/lossmae_h32_lr0.04_batch16_dr0.4/model_best_score.ckpt \
-        --landmarks cached_data/t1_landmarks.npy \
-        --template /ix1/hkarim/team/references/ravg152T1_1mm.nii \
-        --mask /ix1/hkarim/team/references/ravg152T1_1mm_defaced.nii \
+        --checkpoint model_best_score.ckpt --landmarks t1_landmarks.npy \
+        --template ravg152T1_1mm.nii --mask ravg152T1_1mm_defaced.nii \
         --version 1.0.0 --out dist/brainage-sfcn-1.0.0
 """
 

@@ -9,6 +9,8 @@ tests
 notebooks
 results
 data
-# bundles are only sent to the daemon when building --target bundled with BUNDLE_DIR=dist/...
+# bundles are only sent to the daemon when building --target bundled with BUNDLE_DIR=models/...
 dist/*.tar.gz
+models/*.tar.gz
 dist/*.sha256
+models/*.sha256

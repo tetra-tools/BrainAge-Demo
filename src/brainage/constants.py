@@ -1,8 +1,7 @@
 """Default preprocessing parameters.
 
-Every value here mirrors the training pipeline of
-``tetra-tools/RS-JYC-HK-T1wMNIBrainAgeRegression`` (``generate_ptfiles.py``),
-with all data augmentation removed. A model bundle's ``manifest.json`` can
+Every value here mirrors the training pipeline (``generate_ptfiles.py``), with all data
+augmentation removed. A model bundle's ``manifest.json`` can
 override them, so a future model trained with different settings does not
 need a code change.
 """

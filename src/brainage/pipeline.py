@@ -8,7 +8,7 @@ import time
 from collections import Counter
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Dict, Iterable, List, Optional, Sequence
+from typing import Callable, Dict, Iterable, List, Optional, Sequence
 
 from .bundle import ModelBundle
 from .inference import OnnxAgePredictor
@@ -126,8 +126,12 @@ class BrainAgePipeline:
     def predict_many(self, image_paths: Iterable[str | Path],
                      chronological_ages: Optional[Iterable[Optional[float]]] = None,
                      subject_ids: Optional[Iterable[Optional[str]]] = None,
-                     fail_fast: bool = False, **kwargs) -> List[PredictionResult]:
-        """Predict several images sequentially. Errors are recorded per image unless ``fail_fast``."""
+                     fail_fast: bool = False,
+                     on_result: Optional[Callable[[PredictionResult], None]] = None,
+                     **kwargs) -> List[PredictionResult]:
+        """Predict several images sequentially. An error is recorded in the result of its image; with
+        ``fail_fast`` it is raised instead. ``on_result`` receives each result as soon as it is ready,
+        the failed one included, even when ``fail_fast`` stops the batch."""
         paths = list(image_paths)
         ages = list(chronological_ages) if chronological_ages is not None else [None] * len(paths)
         ids = list(subject_ids) if subject_ids is not None else [None] * len(paths)
@@ -136,17 +140,21 @@ class BrainAgePipeline:
         stems = unique_output_stems(paths, ids)
         results = []
         for path, age, sid, stem in zip(paths, ages, ids, stems):
+            failure = None
             try:
-                results.append(self.predict(path, chronological_age=age, subject_id=sid,
-                                            output_stem=stem, **kwargs))
+                result = self.predict(path, chronological_age=age, subject_id=sid, output_stem=stem, **kwargs)
             except Exception as e:  # noqa: BLE001 - one bad scan must not stop a batch
-                if fail_fast:
-                    raise
+                failure = e
                 log.error("%s: %s", path, e)
-                results.append(PredictionResult(input_path=str(path), subject_id=sid,
-                                                chronological_age=_floor_age_or_none(age),
-                                                status="error", error=f"{type(e).__name__}: {e}",
-                                                model_name=self.bundle.name, model_version=self.bundle.version))
+                result = PredictionResult(input_path=str(path), subject_id=sid,
+                                          chronological_age=_floor_age_or_none(age),
+                                          status="error", error=f"{type(e).__name__}: {e}",
+                                          model_name=self.bundle.name, model_version=self.bundle.version)
+            results.append(result)
+            if on_result is not None:
+                on_result(result)
+            if failure is not None and fail_fast:
+                raise failure
         return results
 
 

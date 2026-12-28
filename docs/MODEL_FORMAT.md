@@ -4,9 +4,9 @@
 
 | What | Format | Where |
 |---|---|---|
-| **Production model** | **Model bundle** = `model.onnx` + preprocessing assets + `manifest.json` (SHA-256), packed as `brainage-sfcn-<version>.tar.gz` | **GitHub Release** of `tetra-tools/BrainAge-Demo` (tag `model-sfcn-v<version>`), never committed to git |
-| Docker image | OCI image, `runtime` (model mounted) and `bundled` (model inside) | **GHCR**: `ghcr.io/tetra-tools/brainage:<code-version>` and `:<code-version>-sfcn<model-version>` |
-| Training source of truth | Lightning `model_best_score.ckpt` (+ W&B run) | Kept where it is (`/ix1/hkarim/.../checkpoints/sfcn/...`, W&B artifact). Its SHA-256 is written into the bundle manifest for traceability |
+| **Production model** | **Model bundle** = `model.onnx` + preprocessing assets + `manifest.json` (SHA-256), packed as `brainage-sfcn-<version>.tar.gz` | **GitHub Release** of `tetra-tools/BrainAge-Demo`, never committed to git. Version 1.0.0 is under the tag `test` |
+| Docker image | `runtime` (model mounted) and `bundled` (model inside) | Built locally from the `Dockerfile` |
+| Training source of truth | Lightning `model_best_score.ckpt` (+ W&B run) | Research repository, not public. Its SHA-256 is written into the bundle manifest for traceability |
 
 ## Why ONNX (and not the `.ckpt` or a `state_dict`)
 
@@ -34,36 +34,30 @@ brainage-sfcn-1.0.0/
 ├── manifest.json      # version, architecture, preprocessing parameters, sha256 of every file
 ├── model.onnx         # SFCN (h32, MAE) – float32
 ├── t1_landmarks.npy   # cached_data/t1_landmarks.npy (HistogramStandardization, trained on IXI)
-├── template.nii       # /ix1/hkarim/team/references/ravg152T1_1mm.nii  (registration target)
-└── brain_mask.nii     # /ix1/hkarim/team/references/ravg152T1_1mm_defaced.nii (> 0.1 at runtime)
+├── template.nii       # ravg152T1_1mm.nii (registration target)
+└── brain_mask.nii     # ravg152T1_1mm_defaced.nii (> 0.1 at runtime)
 ```
 
 Checksums are verified each time the bundle is loaded (`--no-verify` to skip), so a modified or
 partially downloaded bundle is rejected.
 
-## Creating the bundle (on the cluster, where the checkpoint lives)
+## Creating a bundle
+
+For the maintainers of the model, on the machine that holds the checkpoint:
 
 ```bash
 pip install "brainage[cpu,export] @ git+https://github.com/tetra-tools/BrainAge-Demo"
 brainage export \
-  --checkpoint /ix1/hkarim/users/jpc211/projects/RS-JYC-HK-T1wMNIBrainAgeRegression/checkpoints/sfcn/lossmae_h32_lr0.04_batch16_dr0.4/model_best_score.ckpt \
-  --landmarks  /ix1/hkarim/users/jpc211/projects/RS-JYC-HK-T1wMNIBrainAgeRegression/cached_data/t1_landmarks.npy \
-  --template   /ix1/hkarim/team/references/ravg152T1_1mm.nii \
-  --mask       /ix1/hkarim/team/references/ravg152T1_1mm_defaced.nii \
-  --version 1.0.0 \
-  --notes "SFCN h32 MAE, trained on healthy run-01 split=train; test MAE = <fill in>" \
-  --out dist/brainage-sfcn-1.0.0 --archive
+  --checkpoint model_best_score.ckpt \
+  --landmarks  t1_landmarks.npy \
+  --template   ravg152T1_1mm.nii \
+  --mask       ravg152T1_1mm_defaced.nii \
+  --version 1.0.1 --notes "data, options and accuracy of this model" \
+  --out dist/brainage-sfcn-1.0.1 --archive
 ```
 
-Or with Docker (no local install):
-
-```bash
-docker run --rm -v /ix1:/ix1:ro -v "$PWD/dist:/out" brainage:0.1.0 export \
-  --checkpoint /ix1/.../model_best_score.ckpt --landmarks /ix1/.../t1_landmarks.npy \
-  --template /ix1/hkarim/team/references/ravg152T1_1mm.nii \
-  --mask /ix1/hkarim/team/references/ravg152T1_1mm_defaced.nii \
-  --version 1.0.0 --out /out/brainage-sfcn-1.0.0 --archive
-```
+The same command works in Docker: mount the folder of these files and `/out`, then
+`docker run ... brainage:0.2.0 export ...`.
 
 > The checkpoint must be the one whose training cache was built with **this** `t1_landmarks.npy`
 > and **this** mask. If several `cached_data` folders exist, take the landmarks from the one used
@@ -72,29 +66,17 @@ docker run --rm -v /ix1:/ix1:ro -v "$PWD/dist:/out" brainage:0.1.0 export \
 ## Publishing
 
 ```bash
-gh release create model-sfcn-v1.0.0 -R tetra-tools/BrainAge-Demo \
-  --title "SFCN brain-age model 1.0.0" --notes-file dist/brainage-sfcn-1.0.0/manifest.json \
-  dist/brainage-sfcn-1.0.0.tar.gz dist/brainage-sfcn-1.0.0.tar.gz.sha256
+gh release create model-sfcn-v1.0.1 -R tetra-tools/BrainAge-Demo \
+  --title "SFCN brain-age model 1.0.1" --notes-file dist/brainage-sfcn-1.0.1/manifest.json \
+  dist/brainage-sfcn-1.0.1.tar.gz dist/brainage-sfcn-1.0.1.tar.gz.sha256
 ```
 
-Fetching it (users with access to the repo):
+Then change the address in the quick start of `README.md`. **This repository is public, so a release is public at
+once**: first check that the terms of the training datasets allow sharing the weights, and keep the copyright notice of the
+MNI/avg152T1 template. The manifest is public too, notes included.
 
-```bash
-gh release download model-sfcn-v1.0.0 -R tetra-tools/BrainAge-Demo -D models/
-sha256sum -c models/brainage-sfcn-1.0.0.tar.gz.sha256 && tar -xzf models/brainage-sfcn-1.0.0.tar.gz -C models/
-brainage info --bundle models/brainage-sfcn-1.0.0
-```
-
-Why GitHub Releases: same access control as the code (private while the paper is under review),
-immutable versioned assets up to 2 GB, nothing to set up, and the code version ↔ model version link
-is visible in one place. A ~12 MB ONNX + ~15 MB of NIfTI does not justify Git LFS (bandwidth quotas)
-or a dedicated bucket. If the lab already runs an S3/GCS bucket or a model registry (W&B Registry,
-MLflow), the same `.tar.gz` + `.sha256` can live there instead; nothing in the code depends on where
-the bundle comes from.
-
-At publication time, archive the same `.tar.gz` on **Zenodo** to get a DOI for the paper. Before
-making it public, check the redistribution terms of the training datasets (for the weights) and keep
-the MNI/avg152T1 copyright notice with the template.
+GitHub Releases keep versioned files up to 2 GB with the code, without Git LFS. The code does not depend on
+where the bundle comes from. When the paper is published, archive the same `.tar.gz` on Zenodo to get a DOI.
 
 ## Versioning
 
