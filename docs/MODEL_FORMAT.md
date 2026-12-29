@@ -4,7 +4,7 @@
 
 | What | Format | Where |
 |---|---|---|
-| **Production model** | **Model bundle** = `model.onnx` + preprocessing assets + `manifest.json` (SHA-256), packed as `brainage-sfcn-<version>.tar.gz` | **GitHub Release** of `tetra-tools/BrainAge-Demo`, never committed to git. Version 1.0.0 is under the tag `test` |
+| **Production model** | **Model bundle** = `model.onnx` + preprocessing assets + `manifest.json` (SHA-256), packed as `brainage-sfcn-<version>.tar.gz` | **GitHub Release** of `tetra-tools/BrainAge-Demo`, never committed to git. Version 1.0.0 is under the tag `model-sfcn-v1.0.0` (the same files stay under `test`, its first name) |
 | Docker image | `runtime` (model mounted) and `bundled` (model inside) | Built locally from the `Dockerfile` |
 | Training source of truth | Lightning `model_best_score.ckpt` (+ W&B run) | Research repository, not public. Its SHA-256 is written into the bundle manifest for traceability |
 

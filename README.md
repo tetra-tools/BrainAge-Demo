@@ -1,7 +1,7 @@
 # BrainAge-Demo
 
 Predict the **brain age** of a person from a raw T1-weighted MRI. One command goes from a NIfTI file to an age
-in years, in under a minute on an ordinary computer (no GPU).
+in years, in two to four minutes on an ordinary computer (no GPU).
 
 ```
 $ brainage predict sub-01_T1w.nii.gz --age 63
@@ -25,7 +25,7 @@ pip install "brainage[cpu] @ git+https://github.com/tetra-tools/BrainAge-Demo"
 **2. Download the model** (17 MB)
 
 ```bash
-URL=https://github.com/tetra-tools/BrainAge-Demo/releases/download/test
+URL=https://github.com/tetra-tools/BrainAge-Demo/releases/download/model-sfcn-v1.0.0
 mkdir -p models && cd models
 curl -LO $URL/brainage-sfcn-1.0.0.tar.gz -LO $URL/brainage-sfcn-1.0.0.tar.gz.sha256
 sha256sum -c brainage-sfcn-1.0.0.tar.gz.sha256        # macOS: shasum -a 256 -c

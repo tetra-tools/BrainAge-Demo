@@ -54,7 +54,7 @@ and names the line.
 | Option | Meaning |
 |---|---|
 | `--skip-bias-correction` | The image already had an N4 correction |
-| `--skip-registration` | The image is already on the template grid (182 × 218 × 182, avg152T1 1 mm); any other grid is refused |
+| `--skip-registration` | The image is already on the template grid (157 × 189 × 156, avg152T1 1 mm); any other grid is refused |
 | `--threads N` | CPU threads. `1` gives exactly the same result at each run |
 | `--cpu`, `--providers` | Force the CPU, or choose the ONNX Runtime providers |
 | `--fail-fast` | Stop at the first image that fails. The results so far, the failed image included, are still written |
@@ -149,7 +149,7 @@ sequence can give an age without an error. Look at the saved images before using
 
 ## Speed and reproducibility
 
-A scan takes about 25 to 60 seconds with 4 threads, nearly all of it for N4 and the registration. Images are processed one after
+A raw scan takes about two to four minutes with 4 threads, nearly all of it for N4 and the registration. Images are processed one after
 the other: to go faster on a cluster, split the list and run several jobs.
 
 The registration always uses the same random seed. With `--threads 1` the result is identical at each run (the
