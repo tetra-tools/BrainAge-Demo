@@ -57,7 +57,7 @@ brainage export \
 ```
 
 The same command works in Docker: mount the folder of these files and `/out`, then
-`docker run ... brainage:0.2.0 export ...`.
+`docker run ... brainage:0.2.1 export ...`.
 
 > The checkpoint must be the one whose training cache was built with **this** `t1_landmarks.npy`
 > and **this** mask. If several `cached_data` folders exist, take the landmarks from the one used

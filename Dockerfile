@@ -1,7 +1,7 @@
 # Brain age inference image (CPU).
 #
-#   docker build -t brainage:0.2.0 .                                  # model mounted at runtime
-#   docker build -t brainage:0.2.0-sfcn1.0.0 --target bundled \
+#   docker build -t brainage:0.2.1 .                                  # model mounted at runtime
+#   docker build -t brainage:0.2.1-sfcn1.0.0 --target bundled \
 #       --build-arg BUNDLE_DIR=models/brainage-sfcn-1.0.0 .             # model baked into the image
 #
 # See docs/USAGE.md for usage.

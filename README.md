@@ -77,11 +77,11 @@ More in [docs/USAGE.md](docs/USAGE.md#reading-the-results).
 ## Docker
 
 ```bash
-docker build -t brainage:0.2.0 .
+docker build -t brainage:0.2.1 .
 docker run --rm \
   -v "$PWD/models/brainage-sfcn-1.0.0:/opt/brainage/model:ro" \
   -v /path/to/scans:/data:ro -v "$PWD/results:/out" \
-  brainage:0.2.0 predict /data -o /out/brain_age.tsv
+  brainage:0.2.1 predict /data -o /out/brain_age.tsv
 ```
 
 ## How it works
